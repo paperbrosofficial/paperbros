@@ -2,7 +2,9 @@
 (function () {
   'use strict';
 
+  var PAGE = document.body.getAttribute('data-page'); // 'home' or 'product'
   var CART_KEY = 'pb_cart_v1';
+  var CITY_KEY = 'pb_city';
   var BKASH_WA = 'bKash (via WhatsApp)';
   var DRAFT_KEY = 'pb_admin_draft';
   var FORM_ENDPOINT = 'https://formsubmit.co/ajax/';
@@ -24,8 +26,11 @@
   DATA.subjects.forEach(function (s) { SUBJ[s.id] = s; });
   var PRODUCTS = DATA.products.filter(function (p) { return SUBJ[p.subject]; });
   function isALevel(p) { return (SUBJ[p.subject] || {}).level === 'A'; }
-  var O_PRODUCTS = PRODUCTS.filter(function (p) { return !isALevel(p); });
-  var A_PRODUCTS = PRODUCTS.filter(isALevel);
+  function isTeacher(p) { return p.type === 'teacher'; }
+  // Teacher's Resources have their own section, so they stay out of the student catalogs.
+  var T_PRODUCTS = PRODUCTS.filter(isTeacher);
+  var O_PRODUCTS = PRODUCTS.filter(function (p) { return !isTeacher(p) && !isALevel(p); });
+  var A_PRODUCTS = PRODUCTS.filter(function (p) { return !isTeacher(p) && isALevel(p); });
   var BY_ID = {};
   PRODUCTS.forEach(function (p) { BY_ID[p.id] = p; });
 
@@ -45,6 +50,15 @@
   function isPhone(v) { return /^(?:\+?88)?01[3-9]\d{8}$/.test(String(v).replace(/[\s-]/g, '')); }
   function isEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v); }
 
+  // ---------- links ----------
+  function link(page, params, hash) {
+    var q = Object.keys(params || {}).map(function (k) { return k + '=' + encodeURIComponent(params[k]); });
+    if (PREVIEW) q.push('preview=1');
+    return page + (q.length ? '?' + q.join('&') : '') + (hash ? '#' + hash : '');
+  }
+  function productUrl(p, hash) { return link('product.html', { id: p.id }, hash); }
+  function homeUrl(hash, params) { return PAGE === 'home' && !params ? '#' + hash : link('index.html', params, hash); }
+
   var toastTimer;
   function toast(msg) {
     var t = $('#toast');
@@ -60,6 +74,28 @@
     var ann = $('#announce');
     ann.innerHTML = S.announcement ? esc(S.announcement).replace(/(Free shipping[^·]*|Free preview[^·]*|Cash on Delivery|bKash)/gi, '<b>$1</b>') : '';
 
+    if (PAGE === 'home') fillHomeText();
+
+    $('#footerContact').innerHTML =
+      '<li><a href="' + esc(telHref(S.hotline)) + '">' + esc(S.hotline) + '</a></li>' +
+      '<li><a href="mailto:' + esc(S.orderEmail) + '">' + esc(S.orderEmail) + '</a></li>' +
+      '<li>' + esc(S.location) + '</li>';
+    var cats = Object.keys(CATS).filter(function (k) { return O_PRODUCTS.some(function (p) { return matchesCat(p, k); }); });
+    function catLink(k, label) { return '<li><a href="' + esc(homeUrl('catalog', PAGE === 'home' ? null : { cat: k })) + '" data-cat="' + k + '">' + esc(label) + '</a></li>'; }
+    $('#footerCats').innerHTML = cats.map(function (k) { return catLink(k, CATS[k]); }).join('') + catLink('notes', 'Revision Notes') +
+      (A_PRODUCTS.length ? '<li><a href="' + esc(homeUrl('alevel')) + '">A Level Past Papers</a></li>' : '') +
+      (T_PRODUCTS.length ? '<li><a href="' + esc(homeUrl('teachers')) + '">Teacher\'s Resources</a></li>' : '');
+    if (!T_PRODUCTS.length) $$('.nav a[href$="#teachers"]').forEach(function (a) { a.hidden = true; });
+
+    var soc = [];
+    if (S.instagram) soc.push('<a href="' + esc(S.instagram) + '" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor"/></svg></a>');
+    if (S.facebook) soc.push('<a href="' + esc(S.facebook) + '" target="_blank" rel="noopener" aria-label="Facebook"><svg viewBox="0 0 24 24"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v2H7v4h3v7h4v-7h3l1-4h-4V8z" fill="currentColor"/></svg></a>');
+    if (waNumber()) soc.push('<a href="https://wa.me/' + waNumber() + '" target="_blank" rel="noopener" aria-label="WhatsApp"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></a>');
+    $('#socials').innerHTML = soc.join('');
+    $('#year').textContent = new Date().getFullYear();
+  }
+
+  function fillHomeText() {
     var free = Number(S.freeShippingThreshold) || 0;
     $('#heroFree').textContent = free > 0 ? 'Free shipping over ' + money(free) : 'Delivery all over Bangladesh';
     $('#heroDelivery').textContent = 'Delivery in ' + S.deliveryTime;
@@ -75,37 +111,36 @@
     if (S.payment.nagad) pay.push('Nagad: send money to ' + S.payment.nagad + ' and enter the transaction ID at checkout.');
     $('#faqPayment').textContent = pay.join(' ');
 
-    $('#statSubjects').textContent = DATA.subjects.length;
-    $('#statProducts').textContent = PRODUCTS.length;
-
     var h = $('#cHotline'); h.textContent = S.hotline; h.href = telHref(S.hotline);
     var e = $('#cEmail'); e.textContent = S.orderEmail; e.href = 'mailto:' + S.orderEmail;
     $('#cLocation').textContent = S.location;
     var wa = $('#cWhatsapp');
     if (waNumber()) wa.href = 'https://wa.me/' + waNumber(); else wa.hidden = true;
+  }
 
-    $('#footerContact').innerHTML =
-      '<li><a href="' + esc(telHref(S.hotline)) + '">' + esc(S.hotline) + '</a></li>' +
-      '<li><a href="mailto:' + esc(S.orderEmail) + '">' + esc(S.orderEmail) + '</a></li>' +
-      '<li>' + esc(S.location) + '</li>';
-    $('#footerCats').innerHTML = Object.keys(CATS).map(function (k) {
-      return '<li><a href="#catalog" data-cat="' + k + '">' + esc(CATS[k]) + '</a></li>';
-    }).join('') + '<li><a href="#catalog" data-cat="notes">Revision Notes</a></li>' +
-      (DATA.subjects.some(function (s) { return s.level === 'A'; }) ? '<li><a href="#alevel">A Level Past Papers</a></li>' : '');
-
-    var soc = [];
-    if (S.instagram) soc.push('<a href="' + esc(S.instagram) + '" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor"/></svg></a>');
-    if (S.facebook) soc.push('<a href="' + esc(S.facebook) + '" target="_blank" rel="noopener" aria-label="Facebook"><svg viewBox="0 0 24 24"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v2H7v4h3v7h4v-7h3l1-4h-4V8z" fill="currentColor"/></svg></a>');
-    if (waNumber()) soc.push('<a href="https://wa.me/' + waNumber() + '" target="_blank" rel="noopener" aria-label="WhatsApp"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></a>');
-    $('#socials').innerHTML = soc.join('');
-    $('#year').textContent = new Date().getFullYear();
+  // Department tiles under the hero
+  function renderDepts() {
+    var papers = O_PRODUCTS.filter(function (p) { return p.type === 'topical' || p.type === 'model'; });
+    var notes = O_PRODUCTS.filter(function (p) { return matchesCat(p, 'notes'); });
+    var tiles = [
+      { list: papers, t: 'O Level papers', d: 'Topical books and model papers', hash: 'catalog', cat: 'all' },
+      { list: notes, t: 'Revision notes', d: 'Notes and formula sheets', hash: 'catalog', cat: 'notes' },
+      { list: A_PRODUCTS, t: 'A Level papers', d: 'Topical and yearly, all variants', hash: 'alevel' },
+      { list: T_PRODUCTS, t: 'Teacher\'s Resources', d: 'Solutions with examiner-style comments', hash: 'teachers' }
+    ];
+    $('#depts').innerHTML = tiles.filter(function (x) { return x.list.length; }).map(function (x) {
+      var img = x.list.filter(function (p) { return p.image; })[0];
+      return '<a class="dept" href="#' + x.hash + '"' + (x.cat ? ' data-cat="' + x.cat + '"' : '') + '>' +
+        '<span><strong>' + esc(x.t) + '</strong><small>' + esc(x.d) + '</small></span>' +
+        (img ? '<img src="' + esc(img.image) + '" alt="">' : '') + '</a>';
+    }).join('');
   }
 
   // Use real cover pages in the hero when products have them (one per subject).
   function heroCovers() {
     var seen = {}, picks = [];
     PRODUCTS.forEach(function (p) {
-      if (p.image && p.type !== 'formulas' && !seen[p.subject]) { seen[p.subject] = 1; picks.push(p); }
+      if (p.image && p.type !== 'formulas' && !isTeacher(p) && !seen[p.subject]) { seen[p.subject] = 1; picks.push(p); }
     });
     // Prefer subject notes (the most colourful covers) for the hero stack.
     picks.sort(function (a, b) { return (b.type === 'notes') - (a.type === 'notes'); });
@@ -124,57 +159,14 @@
     });
   }
 
+  var ICON_PDF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v6m-3-3 3 3 3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  function byline(p) {
+    return (p.titleAlt ? '<p class="title-alt" lang="bn">' + esc(p.titleAlt) + '</p>' : '') +
+      (p.author ? '<p class="byline">by <b>' + esc(p.author) + '</b></p>' : '');
+  }
   function hasPreview(p) { return !!(p.previews && p.previews.length); }
   function slugName(s) { return String(s).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
-
-  // Product view: cover, details, free preview downloads, other versions, add to cart
-  function openLightbox(id) {
-    var p = BY_ID[id];
-    if (!p) return;
-    var s = SUBJ[p.subject];
-    var box = $('#lightbox');
-    var img = $('#lightboxImg'), alt = $('#lightboxAlt');
-    if (p.image) { img.src = p.image; img.alt = p.title + ' cover page'; img.hidden = false; alt.hidden = true; }
-    else { img.hidden = true; alt.hidden = false; alt.style.setProperty('--c', s.color); alt.innerHTML = textCover(p); }
-    $('#lbMeta').textContent = (s.level === 'A' ? 'A Level ' : 'O Level ') + s.name + ' ' + s.code + ' · ' + (TYPES[p.type] || '');
-    $('#lightboxTitle').textContent = p.title;
-    $('#lightboxPrice').innerHTML = money(p.price) + (p.oldPrice && p.oldPrice > p.price ? ' <s>' + money(p.oldPrice) + '</s>' : '');
-    $('#lbDesc').textContent = p.desc || '';
-    var pv = hasPreview(p) ? p.previews : [];
-    $('#lbPreviews').innerHTML = pv.length
-      ? '<h4>Free preview</h4><p class="muted small">See sample pages before you buy. No sign-up needed.</p>' +
-        pv.map(function (f) {
-          var name = 'PaperBros-' + slugName(p.title) + (pv.length > 1 ? '-' + slugName(f.label) : '') + '-Preview.pdf';
-          return '<a class="pv-file" href="' + esc(f.file) + '" download="' + esc(name) + '" target="_blank" rel="noopener">' +
-            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v6m-3-3 3 3 3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-            '<span><strong>' + esc(f.label || 'Preview') + '</strong><small>PDF' + (f.size ? ' · ' + esc(f.size) : '') + '</small></span><em>Download</em></a>';
-        }).join('')
-      : '';
-    // Other versions of the same notes (e.g. handwritten vs book format)
-    // Notes: other versions. A Level papers: the topical <-> yearly book for the same paper.
-    var siblings = PRODUCTS.filter(function (q) {
-      if (q.id === p.id || q.subject !== p.subject) return false;
-      if (p.type === 'notes') return q.type === 'notes';
-      if (isALevel(p) && (p.type === 'topical' || p.type === 'yearly')) return q.paper === p.paper && q.type !== p.type;
-      return false;
-    });
-    $('#lbVersions').innerHTML = siblings.length
-      ? '<h4>Also available</h4>' + siblings.map(function (q) {
-          return '<button class="pv-version" data-zoom="' + esc(q.id) + '"><span>' + esc(q.title) + '</span><b>' + money(q.price) + '</b></button>';
-        }).join('')
-      : '';
-    var add = $('#lightboxAdd');
-    add.setAttribute('data-add', p.id);
-    add.disabled = !p.inStock;
-    add.textContent = p.inStock ? 'Add to cart · ' + money(p.price) : 'Sold out';
-    box.hidden = false;
-    box.scrollTop = 0;
-    document.body.classList.add('no-scroll');
-  }
-  function closeLightbox() {
-    $('#lightbox').hidden = true;
-    if ($('#checkoutModal').hidden && !$('#drawer').classList.contains('open')) document.body.classList.remove('no-scroll');
-  }
 
   // If a cover image is missing, fall back to the coloured text cover.
   document.addEventListener('error', function (e) {
@@ -197,8 +189,9 @@
         '<span class="subject-code">' + esc(s.code) + '</span>' +
         '<span><strong>' + esc(s.name) + '</strong><small>' + n + ' item' + (n === 1 ? '' : 's') + '</small></span></button>';
     }
-    var o = DATA.subjects.filter(function (s) { return s.level !== 'A'; });
-    var a = DATA.subjects.filter(function (s) { return s.level === 'A'; });
+    var used = DATA.subjects.filter(function (s) { return PRODUCTS.some(function (p) { return p.subject === s.id; }); });
+    var o = used.filter(function (s) { return s.level !== 'A'; });
+    var a = used.filter(function (s) { return s.level === 'A'; });
     $('#subjectGrid').innerHTML =
       (a.length ? '<h3 class="subject-group">O Level <small>Papers 2016–2026 · notes · formula sheets</small></h3>' : '') +
       '<div class="subject-grid">' + o.map(card).join('') + '</div>' +
@@ -226,6 +219,18 @@
     $('#alGrid').innerHTML = list.map(productCard).join('');
     $('#alCount').textContent = list.length + ' product' + (list.length === 1 ? '' : 's') +
       (alState.subject ? ' in A Level ' + SUBJ[alState.subject].name : ' across all A Level subjects');
+  }
+
+  // Filter the right section to one subject; returns that section's id.
+  function showSubject(id) {
+    var list = PRODUCTS.filter(function (p) { return p.subject === id; });
+    if (!list.length) return 'subjects';
+    if (list.every(isTeacher)) return 'teachers';
+    if (SUBJ[id].level === 'A') { alState = { type: 'all', subject: id }; renderALevel(); return 'alevel'; }
+    state.cat = 'all'; state.q = ''; $('#search').value = '';
+    state.subject = id;
+    renderChips(); renderProducts();
+    return 'catalog';
   }
 
   // ---------- catalog ----------
@@ -283,20 +288,40 @@
     var btn = !p.inStock
       ? '<button class="btn btn-ghost add-btn" disabled>Sold out</button>'
       : '<button class="btn btn-primary add-btn' + (inCart ? ' added' : '') + '" data-add="' + esc(p.id) + '">' + (inCart ? 'In cart (' + inCart + ')' : 'Add to cart') + '</button>';
-    var cover = p.image
-      ? '<div class="cover has-img" style="--c:' + esc(s.color) + '" data-pid="' + esc(p.id) + '">' + badge +
-          '<button class="cover-btn" data-zoom="' + esc(p.id) + '" aria-label="View ' + esc(p.title) + ' details' + (hasPreview(p) ? ' and free preview' : '') + '">' +
-          '<img src="' + esc(p.image) + '" alt="' + esc(p.title) + ' cover page" loading="lazy" data-cover="' + esc(p.id) + '"></button></div>'
-      : '<div class="cover" style="--c:' + esc(s.color) + '">' + badge + '<button class="cover-btn" data-zoom="' + esc(p.id) + '" aria-label="View ' + esc(p.title) + ' details">' + textCover(p) + '</button></div>';
+    var url = esc(productUrl(p));
+    var cover = '<div class="cover' + (p.image ? ' has-img' : '') + '" style="--c:' + esc(s.color) + '">' + badge +
+      '<a class="cover-btn" href="' + url + '" tabindex="-1" aria-hidden="true">' +
+      (p.image ? '<img src="' + esc(p.image) + '" alt="" loading="lazy" data-cover="' + esc(p.id) + '">' : textCover(p)) + '</a></div>';
     var preview = hasPreview(p)
-      ? '<button class="preview-link" data-zoom="' + esc(p.id) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v6m-3-3 3 3 3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Free preview (PDF)</button>'
+      ? '<a class="preview-link" href="' + esc(productUrl(p, 'preview')) + '">' + ICON_PDF + 'Free preview</a>'
       : '';
     return '<article class="product' + (p.inStock ? '' : ' is-out') + '">' + cover +
       '<div class="product-body">' +
         '<p class="product-meta">' + esc(TYPES[p.type] || '') + '</p>' +
-        '<h3><button class="title-btn" data-zoom="' + esc(p.id) + '">' + esc(p.title) + '</button></h3>' +
+        '<h3><a href="' + url + '">' + esc(p.title) + '</a></h3>' +
         '<p class="desc">' + esc(p.desc) + '</p>' + preview +
         '<div class="product-foot"><span class="price">' + money(p.price) + old + '</span>' + btn + '</div>' +
+      '</div></article>';
+  }
+
+  // ---------- Teacher's Resources ----------
+  // One book gets a wide feature card; two or more use the normal grid.
+  function renderTeachers() {
+    if (!T_PRODUCTS.length) { $('#teachers').hidden = true; return; }
+    if (T_PRODUCTS.length > 1) {
+      $('#teacherGrid').innerHTML = '<div class="product-grid">' + T_PRODUCTS.map(productCard).join('') + '</div>';
+      return;
+    }
+    var p = T_PRODUCTS[0], s = SUBJ[p.subject], url = esc(productUrl(p));
+    $('#teacherGrid').innerHTML = '<article class="feature-book" style="--c:' + esc(s.color) + '">' +
+      '<a class="fb-cover" href="' + url + '" tabindex="-1" aria-hidden="true">' + (p.image ? '<img src="' + esc(p.image) + '" alt="">' : textCover(p)) + '</a>' +
+      '<div class="fb-info">' +
+        '<p class="product-meta">' + (s.level === 'A' ? 'A Level ' : 'O Level ') + esc(s.name + ' ' + s.code) + '</p>' +
+        '<h3><a href="' + url + '">' + esc(p.title) + '</a></h3>' + byline(p) +
+        '<ul class="ticks">' + highlights(p).slice(0, 4).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
+        '<div class="fb-foot"><span class="price">' + money(p.price) + '</span>' +
+          (p.inStock ? '<button class="btn btn-primary add-btn" data-add="' + esc(p.id) + '">Add to cart</button>' : '<button class="btn btn-ghost" disabled>Sold out</button>') +
+          '<a class="btn btn-ghost" href="' + url + '">View details</a></div>' +
       '</div></article>';
   }
 
@@ -318,8 +343,13 @@
   }
 
   // ---------- cart ----------
-  var cart = read(CART_KEY, {});
-  Object.keys(cart).forEach(function (id) { if (!BY_ID[id] || !BY_ID[id].inStock) delete cart[id]; });
+  var MAX_QTY = 20;
+  function loadCart() {
+    var c = read(CART_KEY, {});
+    Object.keys(c).forEach(function (id) { if (!BY_ID[id] || !BY_ID[id].inStock) delete c[id]; });
+    return c;
+  }
+  var cart = loadCart();
 
   function cartLines() {
     return Object.keys(cart).map(function (id) { return { p: BY_ID[id], qty: cart[id] }; }).filter(function (l) { return l.p; });
@@ -334,12 +364,21 @@
     return city === 'Dhaka' ? Number(S.deliveryInsideDhaka) || 0 : Number(S.deliveryOutsideDhaka) || 0;
   }
 
-  function saveCart() { store(CART_KEY, cart); renderCart(); renderProducts(); }
+  function saveCart() { store(CART_KEY, cart); refreshCart(); }
+  function refreshCart() {
+    renderCart();
+    $$('.add-btn[data-add]').forEach(function (b) {
+      var n = cart[b.getAttribute('data-add')];
+      b.classList.toggle('added', !!n);
+      b.textContent = n ? 'In cart (' + n + ')' : 'Add to cart';
+    });
+    if (PAGE === 'product') updateBuyBox();
+  }
 
-  function addToCart(id) {
+  function addToCart(id, qty) {
     var p = BY_ID[id];
     if (!p || !p.inStock) return;
-    cart[id] = Math.min((cart[id] || 0) + 1, 20);
+    cart[id] = Math.min((cart[id] || 0) + (qty || 1), MAX_QTY);
     saveCart();
     var btn = $('#cartBtn');
     btn.classList.remove('bump'); void btn.offsetWidth; btn.classList.add('bump');
@@ -351,7 +390,7 @@
     var count = itemCount();
     $('#cartCount').textContent = count;
     if (!lines.length) {
-      $('#cartItems').innerHTML = '<div class="cart-empty"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><p>Your cart is empty.</p><a href="#catalog" class="btn btn-ghost" data-close-drawer>Browse catalog</a></div>';
+      $('#cartItems').innerHTML = '<div class="cart-empty"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><p>Your cart is empty.</p><a href="' + esc(homeUrl('catalog')) + '" class="btn btn-ghost" data-close-drawer>Browse catalog</a></div>';
       $('#cartFoot').hidden = true;
       return;
     }
@@ -362,7 +401,7 @@
         ? '<img class="cart-thumb cart-thumb-img" src="' + esc(l.p.image) + '" alt="">'
         : '<span class="cart-thumb" style="--c:' + esc(s.color) + '">' + esc(s.code) + '</span>';
       return '<div class="cart-item">' + thumb +
-        '<div><strong>' + esc(l.p.title) + '</strong><small>' + money(l.p.price) + ' each</small></div>' +
+        '<div><a href="' + esc(productUrl(l.p)) + '"><strong>' + esc(l.p.title) + '</strong></a><small>' + money(l.p.price) + ' each</small></div>' +
         '<div class="cart-right"><strong>' + money(l.p.price * l.qty) + '</strong>' +
           '<div class="qty"><button data-dec="' + esc(l.p.id) + '" aria-label="Decrease">−</button><span>' + l.qty + '</span><button data-inc="' + esc(l.p.id) + '" aria-label="Increase">+</button></div>' +
           '<button class="remove" data-remove="' + esc(l.p.id) + '">Remove</button></div>' +
@@ -453,6 +492,8 @@
     $('#successView').hidden = true;
     $('#orderStatus').textContent = '';
     $('#orderStatus').className = 'form-status';
+    var city = read(CITY_KEY, '');
+    if (city && !$('#oCity').value) $('#oCity').value = city;
     renderPayOptions();
     renderSummary();
     $('#checkoutModal').hidden = false;
@@ -671,6 +712,314 @@
     });
   }
 
+  // ---------- search across everything (header) ----------
+  function searchAll(q) {
+    var words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    return PRODUCTS.map(function (p) {
+      var s = SUBJ[p.subject], title = p.title.toLowerCase();
+      var hay = [p.title, p.titleAlt, p.author, p.paper, s.name, s.code, (s.level === 'A' ? 'a' : 'o') + ' level', TYPES[p.type], p.desc,
+        (p.details || []).map(function (d) { return d.value; }).join(' ')].join(' ').toLowerCase();
+      if (!words.every(function (w) { return hay.indexOf(w) !== -1; })) return null;
+      var inTitle = words.filter(function (w) { return title.indexOf(w) !== -1; }).length;
+      return { p: p, score: inTitle * 2 + (title.indexOf(words[0]) === 0 ? 1 : 0) };
+    }).filter(Boolean).sort(function (a, b) { return b.score - a.score; }).map(function (r) { return r.p; });
+  }
+
+  function bindSiteSearch() {
+    var form = $('#siteSearch'), input = $('#siteSearchInput'), box = $('#siteSearchList');
+    var active = -1;
+    function options() { return $$('a', box); }
+    function close() { box.hidden = true; active = -1; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
+    function show() {
+      var q = input.value.trim();
+      if (!q) { close(); return; }
+      var all = searchAll(q), list = all.slice(0, 6);
+      active = -1;
+      input.removeAttribute('aria-activedescendant');
+      box.innerHTML = list.map(function (p, i) {
+        return '<a role="option" id="ss' + i + '" aria-selected="false" tabindex="-1" href="' + esc(productUrl(p)) + '">' +
+          (p.image ? '<img src="' + esc(p.image) + '" alt="">' : '<i></i>') +
+          '<span><strong>' + esc(p.title) + '</strong><small>' + esc(TYPES[p.type] || '') + '</small></span><b>' + money(p.price) + '</b></a>';
+      }).join('') + (all.length > list.length
+        ? '<a role="option" id="ss' + list.length + '" aria-selected="false" tabindex="-1" class="ss-all" href="' + esc(link('product.html', { q: q })) + '">See all ' + all.length + ' results</a>'
+        : (list.length ? '' : '<p>No products match “' + esc(q) + '”.</p>'));
+      box.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+    }
+    input.addEventListener('input', show);
+    input.addEventListener('focus', show);
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { close(); return; }
+      if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || box.hidden) return;
+      var opts = options();
+      if (!opts.length) return;
+      e.preventDefault();
+      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length;
+      opts.forEach(function (o, i) { o.setAttribute('aria-selected', String(i === active)); });
+      input.setAttribute('aria-activedescendant', opts[active].id);
+      opts[active].scrollIntoView({ block: 'nearest' });
+    });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var q = input.value.trim(), opts = options();
+      if (active >= 0 && opts[active]) location.href = opts[active].href;
+      else if (q) location.href = link('product.html', { q: q });
+    });
+    document.addEventListener('click', function (e) { if (!form.contains(e.target)) close(); });
+  }
+
+  // ---------- product page ----------
+  // Key points: written in data.js when a product has them, otherwise taken from its type and description.
+  function highlights(p) {
+    if (p.highlights && p.highlights.length) return p.highlights;
+    var s = SUBJ[p.subject], desc = p.desc || '', out = [];
+    var years = examYears(p);
+    var answers = desc.match(/with ((?:worked |model )?(?:solutions|answers))/i);
+    if (p.type === 'topical') {
+      if (years) out.push('Questions from ' + years);
+      out.push('Sorted by topic, so you can finish one chapter before starting the next');
+      if (answers) out.push('Includes ' + answers[1].toLowerCase());
+    } else if (p.type === 'yearly') {
+      if (years) out.push('Papers from ' + years);
+      out.push('Complete papers in exam order, ideal for timed practice');
+    } else if (p.type === 'model') {
+      out.push('Full-length practice papers in the Cambridge ' + s.code + ' format');
+    } else if (p.type === 'notes') {
+      out.push('Follows the Cambridge ' + s.code + ' syllabus');
+      if (answers) out.push('Includes practice with answers');
+    } else if (p.type === 'formulas') {
+      out.push('Quick-reference sheet for Cambridge ' + s.code);
+    }
+    if (hasPreview(p)) out.push('Free preview PDF, so you can check it before you buy');
+    return out;
+  }
+  function examYears(p) {
+    var m = (p.desc || '').match(/20\d\d\s*–\s*20\d\d/);
+    return m ? m[0] + (/all variants/i.test(p.desc) ? ', all variants' : '') : '';
+  }
+  function specs(p) {
+    var s = SUBJ[p.subject];
+    var rows = [['Level', s.level === 'A' ? 'Cambridge A Level' : 'Cambridge O Level'], ['Subject', s.name], ['Syllabus code', s.code],
+      [/^version/i.test(p.paper) ? 'Version' : 'Paper', String(p.paper || '').replace(/^version\s*/i, '')], ['Type', TYPES[p.type]], ['Author', p.author]];
+    if (p.type === 'topical' || p.type === 'yearly') rows.push(['Exam years', examYears(p)]);
+    (p.details || []).forEach(function (d) { rows.push([d.label, d.value]); });
+    return rows.filter(function (r) { return r[1]; });
+  }
+
+  // Choices shown as tiles, e.g. Paper 1 / Paper 2, Topical / Yearly, Version 1 / Version 2.
+  function choices(p) {
+    var same = PRODUCTS.filter(function (q) { return q.subject === p.subject && isTeacher(q) === isTeacher(p); });
+    var groups = [];
+    function add(label, list, name) { if (list.length > 1) groups.push({ label: label, items: list.map(function (q) { return { p: q, name: name(q) }; }) }); }
+    if (p.type === 'notes') {
+      add('Version', same.filter(function (q) { return q.type === 'notes'; }), function (q) { return q.badge || q.paper || q.title; });
+    } else if (p.paper) {
+      if (isALevel(p)) add('Arranged', same.filter(function (q) { return q.paper === p.paper; }), function (q) { return q.type === 'yearly' ? 'Yearly' : 'Topical'; });
+      add('Paper', same.filter(function (q) { return q.type === p.type && q.paper; }), function (q) { return q.paper; });
+    }
+    return groups;
+  }
+
+  // The books a student needs for the whole subject: every paper of this kind plus one set of notes.
+  function fullSet(p) {
+    if (isTeacher(p) || p.type === 'formulas') return [];
+    var same = PRODUCTS.filter(function (q) { return q.subject === p.subject && q.inStock && !isTeacher(q); });
+    var kind = p.type === 'notes' ? 'topical' : p.type;
+    var set = same.filter(function (q) { return q.type === kind; });
+    var notes = p.type === 'notes' ? p : same.filter(function (q) { return q.type === 'notes'; })[0];
+    if (notes) set.push(notes);
+    return set.length > 1 && set.length <= 4 && set.indexOf(p) !== -1 ? set : [];
+  }
+
+  function related(p) {
+    var same = PRODUCTS.filter(function (q) { return q !== p && q.subject === p.subject; });
+    if (same.length >= 2) return { title: 'More for ' + (isALevel(p) ? 'A Level ' : 'O Level ') + SUBJ[p.subject].name, list: same.slice(0, 8) };
+    var seen = {};
+    seen[p.subject] = 1;
+    var others = PRODUCTS.filter(function (q) {
+      if (seen[q.subject] || isALevel(q) !== isALevel(p)) return false;
+      seen[q.subject] = 1;
+      return true;
+    });
+    return { title: 'More from Paper Bros', list: same.concat(others).slice(0, 4) };
+  }
+
+  var current = null, qty = 1;
+
+  function renderProductPage() {
+    var params = new URLSearchParams(location.search);
+    var root = $('#productPage');
+    if (!params.get('id') && params.get('q')) { renderResults(root, params.get('q')); return; }
+    var p = current = BY_ID[params.get('id')] || null;
+    if (!p) {
+      document.title = 'Product not found | Paper Bros';
+      root.innerHTML = '<div class="container pd-missing"><h1>We couldn\'t find that product</h1>' +
+        '<p class="muted">It may have been renamed or removed. Try the search box above, or look through the catalog.</p>' +
+        '<a class="btn btn-primary btn-lg" href="' + esc(homeUrl('catalog')) + '">Browse catalog</a></div>';
+      return;
+    }
+    var s = SUBJ[p.subject], a = isALevel(p);
+    var dept = isTeacher(p) ? ['Teacher\'s Resources', homeUrl('teachers')] : a ? ['A Level', homeUrl('alevel')] : ['O Level', homeUrl('catalog')];
+    var crumbs = '<nav class="crumbs container" aria-label="Breadcrumb"><a href="' + esc(homeUrl('top')) + '">Home</a><a href="' + esc(dept[1]) + '">' + esc(dept[0]) + '</a>' +
+      (isTeacher(p) ? '' : '<a href="' + esc(homeUrl(a ? 'alevel' : 'catalog', { subject: s.id })) + '">' + esc(s.name + ' ' + s.code) + '</a>') +
+      '<span aria-current="page">' + esc(p.title) + '</span></nav>';
+
+    var pics = [p.image].concat(p.images || []).filter(Boolean);
+    var gallery = '<div class="pd-gallery" style="--c:' + esc(s.color) + '">' +
+      (pics.length
+        ? '<button class="pd-stage" id="pdStage" aria-label="Enlarge picture"><img id="pdImg" src="' + esc(pics[0]) + '" alt="' + esc(p.title) + ' front cover"></button>'
+        : '<div class="pd-stage">' + textCover(p) + '</div>') +
+      (pics.length > 1 ? '<div class="pd-thumbs">' + pics.map(function (src, i) {
+        return '<button data-pic="' + esc(src) + '" aria-label="Picture ' + (i + 1) + ' of ' + pics.length + '" aria-pressed="' + (i === 0) + '"><img src="' + esc(src) + '" alt=""></button>';
+      }).join('') + '</div>' : '') + '</div>';
+
+    var head = '<div class="pd-head">' +
+      '<p class="product-meta">' + (a ? 'A Level ' : 'O Level ') + esc(s.name + ' ' + s.code) + ' · ' + esc(TYPES[p.type] || '') + '</p>' +
+      '<h1>' + esc(p.title).replace(/\b(Paper|Notes) (V?\d)/, '$1&nbsp;$2') + '</h1>' + byline(p) +
+      '<p class="pd-price">' + money(p.price) + (p.oldPrice > p.price ? ' <s>' + money(p.oldPrice) + '</s> <em>Save ' + money(p.oldPrice - p.price) + '</em>' : '') + '</p>' +
+      choices(p).map(function (g) {
+        return '<div class="pd-choice"><h2>' + esc(g.label) + '</h2><div>' + g.items.map(function (o) {
+          var on = o.p === p;
+          return '<a class="' + (on ? 'on' : '') + '" href="' + esc(productUrl(o.p)) + '"' + (on ? ' aria-current="true"' : '') + '><strong>' + esc(o.name) + '</strong><small>' + (o.p.inStock ? money(o.p.price) : 'Sold out') + '</small></a>';
+        }).join('') + '</div></div>';
+      }).join('') + '</div>';
+
+    var body = '<div class="pd-body">' +
+      '<h2>About this ' + (p.type === 'formulas' ? 'sheet' : 'book') + '</h2><p>' + esc(p.desc) + '</p>' +
+      '<ul class="ticks">' + highlights(p).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
+      (hasPreview(p) ? '<section id="preview" class="pd-downloads"><h2>Free preview</h2><p class="muted">Sample pages as a PDF. No sign-up needed.</p>' +
+        p.previews.map(function (f) {
+          var name = 'PaperBros-' + slugName(p.title) + (p.previews.length > 1 ? '-' + slugName(f.label) : '') + '-Preview.pdf';
+          return '<a class="pv-file" href="' + esc(f.file) + '" download="' + esc(name) + '" target="_blank" rel="noopener">' + ICON_PDF +
+            '<span><strong>' + esc(f.label || 'Preview') + '</strong><small>PDF' + (f.size ? ' · ' + esc(f.size) : '') + '</small></span><em>Download</em></a>';
+        }).join('') + '</section>' : '') +
+      '<h2>Details</h2><dl class="pd-specs">' + specs(p).map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl></div>';
+
+    root.innerHTML = crumbs + '<div class="container pd-grid">' + gallery + head + buyBox(p) + body + '</div>' + setHtml(p) + relatedHtml(p) +
+      (p.inStock ? '<div class="pd-bar" id="pdBar"><span><small>Total</small><strong data-total></strong></span><button class="btn btn-accent" data-buy="cart">Add to cart</button><button class="btn btn-primary" data-buy="now">Buy now</button></div>' : '') +
+      '<div class="zoom" id="zoom" role="dialog" aria-modal="true" aria-label="Enlarged picture" hidden><button class="icon-btn" aria-label="Close">&times;</button><img id="zoomImg" alt=""></div>';
+
+    document.title = p.title + (p.author ? ' by ' + p.author : '') + ' | Paper Bros';
+    $('meta[name="description"]').content = p.desc || '';
+    var ld = document.createElement('script');
+    ld.type = 'application/ld+json';
+    ld.textContent = JSON.stringify({
+      '@context': 'https://schema.org', '@type': 'Product', name: p.title, description: p.desc, sku: p.id,
+      image: pics.map(function (src) { return new URL(src, location.href).href; }), brand: { '@type': 'Brand', name: S.brand },
+      offers: { '@type': 'Offer', price: p.price, priceCurrency: 'BDT', availability: 'https://schema.org/' + (p.inStock ? 'InStock' : 'OutOfStock') }
+    });
+    document.head.appendChild(ld);
+  }
+
+  function buyBox(p) {
+    var pay = [];
+    if (S.payment.bkashWhatsapp || S.payment.bkash) pay.push('bKash');
+    if (S.payment.nagad) pay.push('Nagad');
+    if (S.payment.cod || !pay.length) pay.push('Cash on delivery');
+    var ask = waNumber() ? 'https://wa.me/' + waNumber() + '?text=' + encodeURIComponent('Hi Paper Bros! I have a question about "' + p.title + '".') : '';
+    var cities = $$('#oCity option').map(function (o) { return o.value; }).filter(Boolean);
+    return '<aside class="pd-buy" aria-label="Ordering options">' +
+      '<p class="pd-stock ' + (p.inStock ? 'in' : 'out') + '">' + (p.inStock ? 'In stock' : 'Out of stock') + '</p>' +
+      '<label class="pd-row" for="pdCity"><span>Deliver to</span><select id="pdCity"><option value="">Choose city</option>' +
+        cities.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select></label>' +
+      '<p class="pd-delivery" id="pdDelivery"></p>' +
+      (p.inStock
+        ? '<div class="pd-row"><span id="qtyLabel">Quantity</span><div class="qty qty-lg" role="group" aria-labelledby="qtyLabel"><button data-qty="-1" aria-label="Decrease quantity">−</button><span id="pdQty" aria-live="polite">1</span><button data-qty="1" aria-label="Increase quantity">+</button></div></div>' +
+          '<div class="pd-row pd-total"><span>Total</span><strong data-total></strong></div>' +
+          '<div id="pdButtons"><button class="btn btn-accent btn-block btn-lg" data-buy="cart">Add to cart</button>' +
+          '<button class="btn btn-primary btn-block btn-lg" data-buy="now">Buy now</button></div>' +
+          '<p class="pd-incart" id="pdInCart" hidden></p>'
+        : '<p class="muted">This item is sold out right now. Message us and we\'ll tell you when it\'s back.</p>') +
+      '<dl class="pd-facts"><div><dt>Payment</dt><dd>' + esc(pay.join(' or ')) + '</dd></div><div><dt>Sold by</dt><dd>' + esc(S.brand) + '</dd></div></dl>' +
+      (ask ? '<a class="pd-ask" href="' + esc(ask) + '" target="_blank" rel="noopener">Ask a question on WhatsApp</a>' : '') +
+      '</aside>';
+  }
+
+  function updateBuyBox() {
+    if (!current) return;
+    var p = current, free = Number(S.freeShippingThreshold) || 0;
+    var city = $('#pdCity').value, sub = p.price * qty, fee = deliveryFee(city, sub);
+    $('#pdDelivery').innerHTML = (!city
+      ? money(S.deliveryInsideDhaka) + ' inside Dhaka, ' + money(S.deliveryOutsideDhaka) + ' elsewhere'
+      : '<b>' + (fee === 0 ? 'Free delivery' : money(fee) + ' delivery') + '</b> to ' + esc(city === 'Other District' ? 'your district' : city)) +
+      '<br>Arrives in ' + esc(S.deliveryTime) + (free > 0 && sub < free ? '<br>Free on orders over ' + money(free) : '');
+    if (!p.inStock) return;
+    $('#pdQty').textContent = qty;
+    $('[data-qty="-1"]').disabled = qty <= 1;
+    $('[data-qty="1"]').disabled = qty >= MAX_QTY;
+    $$('[data-total]').forEach(function (el) { el.textContent = money(sub); });
+    var n = cart[p.id], note = $('#pdInCart');
+    note.hidden = !n;
+    note.innerHTML = n ? n + ' in your cart. <button class="link-btn" data-open-cart>View cart</button>' : '';
+  }
+
+  function setHtml(p) {
+    var set = fullSet(p);
+    if (!set.length) return '';
+    var total = set.reduce(function (n, q) { return n + q.price; }, 0), free = Number(S.freeShippingThreshold) || 0;
+    return '<section class="pd-section"><div class="container"><h2>Get the full ' + esc(SUBJ[p.subject].name) + ' set</h2><div class="pd-set">' +
+      '<ul>' + set.map(function (q) {
+        return '<li>' + '<a href="' + esc(productUrl(q)) + '">' + (q.image ? '<img src="' + esc(q.image) + '" alt="" loading="lazy">' : '') +
+          '<strong>' + esc(q.title) + '</strong></a><span>' + money(q.price) + '</span></li>';
+      }).join('') + '</ul>' +
+      '<div class="pd-set-buy"><small>' + set.length + ' items</small><strong>' + money(total) + '</strong>' +
+        (free > 0 && total >= free ? '<p>Ships free</p>' : '') +
+        '<button class="btn btn-primary" data-add-set="' + esc(set.map(function (q) { return q.id; }).join(',')) + '">Add all to cart</button></div>' +
+      '</div></div></section>';
+  }
+
+  function relatedHtml(p) {
+    var r = related(p);
+    return r.list.length ? '<section class="pd-section"><div class="container"><h2>' + esc(r.title) + '</h2><div class="product-grid">' + r.list.map(productCard).join('') + '</div></div></section>' : '';
+  }
+
+  function renderResults(root, q) {
+    var list = searchAll(q);
+    document.title = 'Search: ' + q + ' | Paper Bros';
+    $('#siteSearchInput').value = q;
+    root.innerHTML = '<div class="container pd-results"><h1>Results for “' + esc(q) + '”</h1>' +
+      (list.length
+        ? '<p class="result-count">' + list.length + ' product' + (list.length === 1 ? '' : 's') + '</p><div class="product-grid">' + list.map(productCard).join('') + '</div>'
+        : '<p class="muted">No products match. Try a subject name, a syllabus code like 5054, or “notes”.</p><a class="btn btn-primary" href="' + esc(homeUrl('catalog')) + '">Browse catalog</a>') + '</div>';
+  }
+
+  function closeZoom() { $('#zoom').hidden = true; document.body.classList.remove('no-scroll'); $('#pdStage').focus(); }
+
+  function bindProduct() {
+    if (!current) return;
+    var city = $('#pdCity');
+    city.value = read(CITY_KEY, '');
+    city.addEventListener('change', function () { store(CITY_KEY, city.value); $('#oCity').value = city.value; updateBuyBox(); });
+    $('#productPage').addEventListener('click', function (e) {
+      var t = e.target, el;
+      if ((el = t.closest('[data-qty]'))) { qty = Math.max(1, Math.min(MAX_QTY, qty + Number(el.getAttribute('data-qty')))); updateBuyBox(); }
+      else if ((el = t.closest('[data-buy]'))) {
+        if (el.getAttribute('data-buy') === 'cart') { addToCart(current.id, qty); openDrawer(); }
+        else { cart[current.id] = qty; saveCart(); openCheckout(); }
+      }
+      else if ((el = t.closest('[data-add-set]'))) {
+        el.getAttribute('data-add-set').split(',').forEach(function (id) { if (!cart[id]) cart[id] = 1; });
+        saveCart(); openDrawer();
+      }
+      else if (t.closest('[data-open-cart]')) openDrawer();
+      else if ((el = t.closest('[data-pic]'))) {
+        $('#pdImg').src = el.getAttribute('data-pic');
+        $$('[data-pic]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === el)); });
+      }
+      else if (t.closest('#pdStage') && $('#pdImg')) {
+        $('#zoomImg').src = $('#pdImg').src; $('#zoom').hidden = false;
+        document.body.classList.add('no-scroll'); $('#zoom button').focus();
+      }
+      else if (t.closest('#zoom')) closeZoom();
+    });
+    // Phones: keep the order buttons in reach whenever the main ones are off screen.
+    var bar = $('#pdBar');
+    if (bar && window.IntersectionObserver) {
+      new IntersectionObserver(function (en) { bar.classList.toggle('show', !en[0].isIntersecting); }).observe($('#pdButtons'));
+    }
+  }
+
   // ---------- contact form ----------
   function submitContact(e) {
     e.preventDefault();
@@ -711,37 +1060,22 @@
   function bind() {
     document.addEventListener('click', function (e) {
       var t = e.target;
-      var zoom = t.closest('[data-zoom]');
-      if (zoom) { openLightbox(zoom.getAttribute('data-zoom')); return; }
-      if (t.closest('[data-close-lightbox]') || t === $('#lightbox')) { closeLightbox(); return; }
       var add = t.closest('[data-add]');
-      if (add) { addToCart(add.getAttribute('data-add')); if (add.id === 'lightboxAdd') closeLightbox(); return; }
+      if (add) { addToCart(add.getAttribute('data-add')); return; }
       var inc = t.closest('[data-inc]');
-      if (inc) { var id = inc.getAttribute('data-inc'); cart[id] = Math.min(cart[id] + 1, 20); saveCart(); return; }
+      if (inc) { var id = inc.getAttribute('data-inc'); cart[id] = Math.min(cart[id] + 1, MAX_QTY); saveCart(); return; }
       var dec = t.closest('[data-dec]');
       if (dec) { var d = dec.getAttribute('data-dec'); cart[d] -= 1; if (cart[d] <= 0) delete cart[d]; saveCart(); return; }
       var rem = t.closest('[data-remove]');
       if (rem) { delete cart[rem.getAttribute('data-remove')]; saveCart(); return; }
-      var chip = t.closest('.chip[data-cat], .footer-links a[data-cat]');
+      var chip = PAGE === 'home' && t.closest('.chip[data-cat], a[data-cat]');
       if (chip) { setCategory(chip.getAttribute('data-cat')); return; }
       var alType = t.closest('[data-al-type]');
       if (alType) { alState.type = alType.getAttribute('data-al-type'); renderALevel(); return; }
       var alSub = t.closest('[data-al-subject]');
       if (alSub) { alState.subject = alSub.getAttribute('data-al-subject'); renderALevel(); return; }
       var subj = t.closest('[data-subject]');
-      if (subj && SUBJ[subj.getAttribute('data-subject')] && SUBJ[subj.getAttribute('data-subject')].level === 'A') {
-        alState = { type: 'all', subject: subj.getAttribute('data-subject') };
-        renderALevel();
-        $('#alevel').scrollIntoView({ behavior: 'smooth' });
-        return;
-      }
-      if (subj) {
-        state.cat = 'all'; state.q = ''; $('#search').value = '';
-        state.subject = subj.getAttribute('data-subject');
-        renderChips(); renderProducts();
-        $('#catalog').scrollIntoView({ behavior: 'smooth' });
-        return;
-      }
+      if (subj) { $('#' + showSubject(subj.getAttribute('data-subject'))).scrollIntoView(); return; }
       if (t.closest('[data-close-drawer]')) { closeDrawer(); return; }
       if (t.closest('[data-close]')) { closeModal(); return; }
       if (t === $('#checkoutModal')) closeModal();
@@ -752,28 +1086,23 @@
     $('#overlay').addEventListener('click', closeDrawer);
     $('#checkoutBtn').addEventListener('click', openCheckout);
     $('#orderForm').addEventListener('submit', submitOrder);
-    $('#contactForm').addEventListener('submit', submitContact);
     $('#oCity').addEventListener('change', renderSummary);
     $('#payOptions').addEventListener('change', updatePayNote);
     $$('#orderForm input, #orderForm select, #orderForm textarea, #contactForm input, #contactForm textarea').forEach(function (el) {
       el.addEventListener('input', function () { if (el.closest('.field.invalid')) setError(el, ''); });
     });
 
-    var searchTimer;
-    $('#search').addEventListener('input', function (e) {
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(function () { state.q = e.target.value; renderProducts(); }, 120);
-    });
-    $('#sort').addEventListener('change', function (e) { state.sort = e.target.value; renderProducts(); });
-    $('#clearFilters').addEventListener('click', function () {
-      state = { cat: 'all', q: '', sort: state.sort, subject: '' };
-      $('#search').value = '';
-      renderChips(); renderProducts();
-    });
+    if (PAGE === 'home') bindHome();
+    if (PAGE === 'product') bindProduct();
+    bindSiteSearch();
+
+    // Coming back with the Back button, or ordering in another tab: show the current cart.
+    window.addEventListener('pageshow', function (e) { if (e.persisted) { cart = loadCart(); refreshCart(); } });
+    window.addEventListener('storage', function (e) { if (e.key === CART_KEY) { cart = loadCart(); refreshCart(); } });
 
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
-      if (!$('#lightbox').hidden) closeLightbox();
+      if ($('#zoom') && !$('#zoom').hidden) closeZoom();
       else if (!$('#checkoutModal').hidden) closeModal();
       else if ($('#drawer').classList.contains('open')) closeDrawer();
       else closeMenu();
@@ -795,12 +1124,43 @@
     onScroll();
   }
 
+  function bindHome() {
+    $('#contactForm').addEventListener('submit', submitContact);
+    var searchTimer;
+    $('#search').addEventListener('input', function (e) {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () { state.q = e.target.value; renderProducts(); }, 120);
+    });
+    $('#sort').addEventListener('change', function (e) { state.sort = e.target.value; renderProducts(); });
+    $('#clearFilters').addEventListener('click', function () {
+      state = { cat: 'all', q: '', sort: state.sort, subject: '' };
+      $('#search').value = '';
+      renderChips(); renderProducts();
+    });
+  }
+
   // ---------- init ----------
   fillSettings();
-  heroCovers();
-  renderSubjects();
-  renderChips();
-  renderProducts();
-  renderCart();
+  if (PAGE === 'home') {
+    var params = new URLSearchParams(location.search);
+    if (CATS[params.get('cat')] || params.get('cat') === 'notes') state.cat = params.get('cat');
+    heroCovers();
+    renderDepts();
+    renderSubjects();
+    renderChips();
+    renderProducts();
+    renderTeachers();
+    if (SUBJ[params.get('subject')]) showSubject(params.get('subject'));
+  } else {
+    renderProductPage();
+  }
   bind();
+  refreshCart();
+
+  // Arriving on a link like index.html#teachers: jump there at once, then scroll smoothly from now on.
+  window.addEventListener('load', function () {
+    var target = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+    if (target) target.scrollIntoView();
+    setTimeout(function () { document.documentElement.classList.add('smooth'); }, 100);
+  });
 })();

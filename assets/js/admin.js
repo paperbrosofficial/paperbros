@@ -364,15 +364,26 @@
         '<div class="field"><label>Badge</label><input name="badge" value="' + esc(p.badge) + '" placeholder="e.g. Bestseller, New (optional)"></div>' +
       '</div>' +
       '<div class="field"><label>Description</label><textarea name="desc" rows="3">' + esc(p.desc) + '</textarea></div>' +
+      '<div class="grid-2">' +
+        '<div class="field"><label>Author</label><input name="author" value="' + esc(p.author || '') + '" placeholder="Optional"></div>' +
+        '<div class="field"><label>Second title (e.g. in Bengali)</label><input name="titleAlt" value="' + esc(p.titleAlt || '') + '" placeholder="Optional"></div>' +
+      '</div>' +
+      '<div class="field"><label>Key points on the product page (one per line)</label>' +
+        '<textarea name="highlights" rows="4" placeholder="Full model answers for 36 essays">' + esc((p.highlights || []).join('\n')) + '</textarea>' +
+        '<small class="muted">Leave empty and the page writes a few from the type and description.</small></div>' +
+      '<div class="field"><label>Extra details (one per line: <code>Label | value</code>)</label>' +
+        '<textarea name="details" rows="3" placeholder="ISBN | 978-984-36-3517-4">' + esc((p.details || []).map(function (d) { return d.label + ' | ' + d.value; }).join('\n')) + '</textarea></div>' +
       '<div class="cover-field">' +
         '<img id="coverPreview" alt="" ' + (p.image ? 'src="' + esc(p.image) + '"' : 'hidden') + '>' +
         '<div class="field"><label>Cover image</label><input name="image" value="' + esc(p.image || '') + '" placeholder="assets/covers/' + esc(p.id || 'product-id') + '.jpg">' +
         '<small class="muted">Put the cover picture in the <code>assets/covers</code> folder of your site and type its path here. Leave it empty to use the coloured cover.</small></div>' +
       '</div>' +
+      '<div class="field"><label>More pictures (one path per line)</label>' +
+        '<textarea name="images" rows="2" placeholder="assets/covers/' + esc(p.id || 'product-id') + '-back.jpg">' + esc((p.images || []).join('\n')) + '</textarea></div>' +
       '<div class="field"><label>Free preview PDFs (one per line: <code>Label | assets/previews/file.pdf | size</code>)</label>' +
         '<textarea name="previews" rows="3" placeholder="Sample pages | assets/previews/bio-notes.pdf | 4.9 MB">' +
         esc((p.previews || []).map(function (f) { return [f.label, f.file, f.size].filter(Boolean).join(' | '); }).join('\n')) + '</textarea>' +
-        '<small class="muted">Upload the PDF to <code>assets/previews</code> on GitHub. Customers can download it when they open the product.</small></div>' +
+        '<small class="muted">Upload the PDF to <code>assets/previews</code> on GitHub. Customers can download it on the product page.</small></div>' +
       '<label class="check"><input type="checkbox" name="inStock"' + (p.inStock ? ' checked' : '') + '> In stock</label>' +
       '<div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary" type="submit">' + (isNew ? 'Add product' : 'Save changes') + '</button></div>' +
       '</form>'
@@ -399,8 +410,20 @@
           return parts[1] ? { label: parts[0] || 'Sample pages', file: parts[1], size: parts[2] || '' } : null;
         }).filter(Boolean)
       };
+      // Optional product-page fields: stored only when filled in.
+      var lines = function (v) { return v.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); };
+      var extra = {
+        author: f.author.value.trim(), titleAlt: f.titleAlt.value.trim(),
+        highlights: lines(f.highlights.value), images: lines(f.images.value),
+        details: lines(f.details.value).map(function (line) {
+          var i = line.indexOf('|');
+          return i > 0 ? { label: line.slice(0, i).trim(), value: line.slice(i + 1).trim() } : null;
+        }).filter(function (d) { return d && d.value; })
+      };
       if (isNew) { data.id = uniqueId(slug(data.title)); draft.products.push(data); }
       else Object.assign(p, data);
+      var saved = isNew ? data : p;
+      Object.keys(extra).forEach(function (k) { if (extra[k].length) saved[k] = extra[k]; else delete saved[k]; });
       saveDraft(); closeModal(); renderProducts();
       toast(isNew ? 'Product added' : 'Product saved');
     });

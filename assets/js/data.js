@@ -7,6 +7,7 @@
  */
 window.PB_CATEGORIES = {
   english: "English",
+  bengali: "Bengali",
   sciences: "Sciences",
   maths: "Mathematics",
   commerce: "Commerce",
@@ -18,7 +19,8 @@ window.PB_TYPES = {
   model: "Model Papers",
   notes: "Revision Notes",
   formulas: "Formula Sheet",
-  yearly: "Yearly Past Papers"
+  yearly: "Yearly Past Papers",
+  teacher: "Teacher's Resources"
 };
 
 window.PB_DEFAULT_DATA = {
@@ -42,6 +44,7 @@ window.PB_DEFAULT_DATA = {
   },
   "subjects": [
     { "id": "eng",   "name": "English Language",       "code": "1123", "category": "english",  "color": "#b45309" },
+    { "id": "ben",   "name": "Bengali",                "code": "3204", "category": "bengali",  "color": "#103c3c" },
     { "id": "bio",   "name": "Biology",                "code": "5090", "category": "sciences", "color": "#15803d" },
     { "id": "phy",   "name": "Physics",                "code": "5054", "category": "sciences", "color": "#1d4ed8" },
     { "id": "chem",  "name": "Chemistry",              "code": "5070", "category": "sciences", "color": "#7c3aed" },
@@ -59,6 +62,7 @@ window.PB_DEFAULT_DATA = {
   "products": [
     { "id": "eng-mp1",   "image": "assets/covers/eng-mp1.jpg", "subject": "eng",   "type": "model",    "title": "English Model Paper 1", "paper": "Paper 1", "price": 2099, "oldPrice": 0, "badge": "",            "inStock": true, "desc": "Practice workbook: 20 Paper 1 (Reading) question papers in the Cambridge 1123 format, 2 hours each.", "previews": [{ "label": "Question papers", "file": "assets/previews/eng-p1-question-papers.pdf", "size": "526 KB" }, { "label": "Inserts", "file": "assets/previews/eng-p1-inserts.pdf", "size": "527 KB" }, { "label": "Mark schemes", "file": "assets/previews/eng-p1-mark-schemes.pdf", "size": "545 KB" }] },
     { "id": "eng-mp2",   "image": "assets/covers/eng-mp2.jpg", "subject": "eng",   "type": "model",    "title": "English Model Paper 2", "paper": "Paper 2", "price": 2099, "oldPrice": 0, "badge": "",            "inStock": true, "desc": "Practice workbook: 20 Paper 2 (Writing) question papers in the Cambridge 1123 format, 2 hours each.", "previews": [{ "label": "Question papers", "file": "assets/previews/eng-p2-question-papers.pdf", "size": "563 KB" }, { "label": "Mark schemes & sample answers", "file": "assets/previews/eng-p2-mark-schemes.pdf", "size": "564 KB" }] },
+    {"id":"ben-p1-solutions","image":"assets/covers/ben-p1-solutions.jpg","images":["assets/covers/ben-p1-solutions-back.jpg"],"subject":"ben","type":"teacher","title":"Bengali Paper 1 Solutions","titleAlt":"বাংলা প্রথম পত্র","author":"M. A. Ali","paper":"Paper 1","price":850,"oldPrice":0,"badge":"New","inStock":true,"desc":"Complete solutions to every Cambridge O Level Bengali (3204) Paper 1 question from June 2015 to June 2026, with marks awarded against the published mark schemes, examiner-style comments and practical tips in Bengali.","highlights":["24 sample answers for letters, reports, leaflets, speeches and dialogues","Full model answers for 36 essays","Marks broken down by mark scheme, with an explanation of where marks were lost","Analytical comments in the style of a Cambridge examiner","Answer-writing tips in Bengali after every answer","Explains the new assessment method introduced in 2025"],"details":[{"label":"Publisher","value":"Paper Bros"},{"label":"ISBN","value":"978-984-36-3517-4"},{"label":"Exam papers covered","value":"June 2015 to June 2026"},{"label":"Page size","value":"B5 (176 × 250 mm)"}]},
     { "id": "bio-p1",    "image": "assets/covers/bio-p1.jpg", "subject": "bio",   "type": "topical",  "title": "Biology P1",            "paper": "Paper 1", "price": 1050,  "oldPrice": 0, "badge": "Bestseller",  "inStock": true, "desc": "Every Paper 1 MCQ from 2016–2026, sorted chapter by chapter with answers." },
     { "id": "bio-p2",    "image": "assets/covers/bio-p2.jpg", "subject": "bio",   "type": "topical",  "title": "Biology P2",            "paper": "Paper 2", "price": 1250, "oldPrice": 0, "badge": "",            "inStock": true, "desc": "Theory questions from 2016–2026 grouped by topic, with solutions.", "previews": [{ "label": "Sample pages", "file": "assets/previews/bio-p2.pdf", "size": "1,016 KB" }] },
     { "id": "bio-notes", "image": "assets/covers/bio-notes.jpg", "subject": "bio",   "type": "notes",    "title": "Biology Notes",         "paper": "",        "price": 699,  "oldPrice": 0, "badge": "",            "inStock": true, "desc": "Concise, syllabus-aligned revision notes for the full Biology course.", "previews": [{ "label": "Sample pages", "file": "assets/previews/bio-notes.pdf", "size": "4.9 MB" }] },
