@@ -14,43 +14,13 @@
   <meta property="og:url" content="https://paperbrosofficial.github.io/paperbros/">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/style.css?v=20261121">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Hind+Siliguri:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261222">
 </head>
-<body>
-  <div class="preview-bar" id="previewBar" hidden>
-    Preview mode: you're seeing unpublished changes from the admin page. <a href="index.html">Exit preview</a>
-  </div>
-
-  <div class="announce" id="announce"></div>
-
-  <header class="site-header" id="top">
-    <div class="container header-inner">
-      <a href="#top" class="brand" aria-label="Paper Bros home">
-        <img class="brand-logo" src="assets/img/logo.jpg" alt="" width="44" height="44">
-        <span class="brand-text">Paper<span>Bros</span></span>
-      </a>
-      <nav class="nav" id="nav" aria-label="Main">
-        <a href="#catalog">O Level</a>
-        <a href="#alevel">A Level</a>
-        <a href="#subjects">Subjects</a>
-        <a href="#why">Why us</a>
-        <a href="#how">How to order</a>
-        <a href="#faq">FAQ</a>
-        <a href="#contact">Contact</a>
-      </nav>
-      <div class="header-actions">
-        <button class="cart-btn" id="cartBtn" aria-label="Open cart">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="20.5" r="1.3" fill="currentColor"/><circle cx="17" cy="20.5" r="1.3" fill="currentColor"/></svg>
-          <span>Cart</span>
-          <span class="cart-count" id="cartCount">0</span>
-        </button>
-        <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false">
-          <span></span><span></span><span></span>
-        </button>
-      </div>
-    </div>
-  </header>
+<body data-page="home">
+  <div id="shellHeader"></div>
+  <script src="assets/js/shell.js?v=20261222"></script>
+  <script>PBShell.header();</script>
 
   <main>
     <!-- HERO -->
@@ -80,12 +50,7 @@
           </div>
         </div>
       </div>
-      <div class="container stats">
-        <div><strong id="statSubjects">10</strong><span>Subjects</span></div>
-        <div><strong>O &amp; A</strong><span>Levels covered</span></div>
-        <div><strong id="statProducts">29</strong><span>Products</span></div>
-        <div><strong>bKash</strong><span>Easy payment</span></div>
-      </div>
+      <div class="container depts" id="depts"></div>
     </section>
 
     <!-- SUBJECTS -->
@@ -159,6 +124,18 @@
       </div>
     </section>
 
+    <!-- TEACHER'S RESOURCES -->
+    <section class="section section-teachers" id="teachers">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">For teachers</p>
+          <h2>Teacher's Resources</h2>
+          <p>Full solutions with mark breakdowns and examiner-style comments, ready to use for lessons, marking and exam coaching.</p>
+        </div>
+        <div id="teacherGrid"></div>
+      </div>
+    </section>
+
     <!-- WHY -->
     <section class="section" id="why">
       <div class="container">
@@ -217,7 +194,7 @@
         <div class="faq" id="faqList">
           <details>
             <summary>Can I see the notes before buying?</summary>
-            <p>Yes. Tap any note or paper in the catalog and download its free preview PDF with sample pages. No sign-up needed.</p>
+            <p>Yes. Open any product marked “Free preview” and download its sample pages as a PDF. No sign-up needed.</p>
           </details>
           <details>
             <summary>What's the difference between Version 1 and Version 2 notes?</summary>
@@ -288,163 +265,11 @@
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-grid">
-      <div>
-        <a href="#top" class="brand brand-light">
-          <img class="brand-logo" src="assets/img/logo.jpg" alt="" width="52" height="52" loading="lazy">
-          <span class="brand-text">Paper<span>Bros</span></span>
-        </a>
-        <p>O Level topical past papers and revision notes, delivered across Bangladesh.</p>
-        <div class="socials" id="socials"></div>
-      </div>
-      <div>
-        <h4>Shop</h4>
-        <ul class="footer-links" id="footerCats"></ul>
-      </div>
-      <div>
-        <h4>Help</h4>
-        <ul class="footer-links">
-          <li><a href="#how">How to order</a></li>
-          <li><a href="#faq">FAQ</a></li>
-          <li><a href="#contact">Contact us</a></li>
-        </ul>
-      </div>
-      <div>
-        <h4>Contact</h4>
-        <ul class="footer-links" id="footerContact"></ul>
-      </div>
-    </div>
-    <div class="container footer-bottom">
-      <span>© <span id="year"></span> Paper Bros. All rights reserved.</span>
-      <span>Cambridge O Level is a trademark of Cambridge University Press &amp; Assessment. Paper Bros is not affiliated with Cambridge.</span>
-    </div>
-  </footer>
-
-  <!-- CART DRAWER -->
-  <div class="overlay" id="overlay" hidden></div>
-  <aside class="drawer" id="drawer" aria-label="Shopping cart" aria-hidden="true">
-    <div class="drawer-head">
-      <h3>Your cart</h3>
-      <button class="icon-btn" id="closeDrawer" aria-label="Close cart">&times;</button>
-    </div>
-    <div class="drawer-body" id="cartItems"></div>
-    <div class="drawer-foot" id="cartFoot">
-      <div class="free-meter" id="freeMeter"></div>
-      <div class="row"><span>Subtotal</span><strong id="cartSubtotal">৳0</strong></div>
-      <p class="muted small">Delivery charge is calculated at checkout.</p>
-      <button class="btn btn-primary btn-block btn-lg" id="checkoutBtn">Checkout</button>
-    </div>
-  </aside>
-
-  <!-- CHECKOUT MODAL -->
-  <div class="modal" id="checkoutModal" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle" hidden>
-    <div class="modal-card">
-      <button class="icon-btn modal-close" data-close aria-label="Close">&times;</button>
-      <div id="checkoutView">
-        <h2 id="checkoutTitle">Checkout</h2>
-        <p class="muted">Fill in your details. We'll call you to confirm before dispatch.</p>
-        <div class="checkout-grid">
-          <form id="orderForm" class="form" novalidate>
-            <fieldset>
-              <legend>Student details</legend>
-              <div class="grid-2">
-                <div class="field"><label for="oName">Full name *</label><input id="oName" name="name" required autocomplete="name"></div>
-                <div class="field"><label for="oPhone">Phone number *</label><input id="oPhone" name="phone" type="tel" required autocomplete="tel" placeholder="01XXXXXXXXX"></div>
-              </div>
-              <div class="grid-2">
-                <div class="field"><label for="oAltPhone">WhatsApp / alternate number</label><input id="oAltPhone" name="altPhone" type="tel" placeholder="Optional"></div>
-                <div class="field"><label for="oEmail">Email</label><input id="oEmail" name="email" type="email" autocomplete="email" placeholder="Optional"></div>
-              </div>
-              <div class="grid-2">
-                <div class="field"><label for="oSchool">School / college</label><input id="oSchool" name="school" placeholder="Optional"></div>
-                <div class="field"><label for="oSession">Exam session</label>
-                  <select id="oSession" name="session">
-                    <option value="">Select…</option>
-                    <option>May/June 2027</option>
-                    <option>Oct/Nov 2027</option>
-                    <option>May/June 2028</option>
-                    <option>Oct/Nov 2028</option>
-                    <option>Not sure yet</option>
-                  </select>
-                </div>
-              </div>
-            </fieldset>
-            <fieldset>
-              <legend>Delivery address</legend>
-              <div class="grid-2">
-                <div class="field"><label for="oCity">City / region *</label>
-                  <select id="oCity" name="city" required>
-                    <option value="">Select…</option>
-                    <option>Dhaka</option><option>Chittagong</option><option>Sylhet</option><option>Rajshahi</option>
-                    <option>Khulna</option><option>Barisal</option><option>Rangpur</option><option>Mymensingh</option>
-                    <option>Other District</option>
-                  </select>
-                </div>
-                <div class="field"><label for="oArea">Area / thana *</label><input id="oArea" name="area" required placeholder="e.g. Dhanmondi"></div>
-              </div>
-              <div class="field"><label for="oAddress">Full address *</label><textarea id="oAddress" name="address" rows="2" required placeholder="House, road, block, landmark"></textarea></div>
-            </fieldset>
-            <fieldset>
-              <legend>Payment</legend>
-              <div class="pay-options" id="payOptions"></div>
-              <div class="pay-note" id="payNote" hidden></div>
-              <div class="field" id="trxField" hidden><label for="oTrx">Transaction ID *</label><input id="oTrx" name="trx" placeholder="e.g. 9JH7K2LQ"></div>
-            </fieldset>
-            <div class="field"><label for="oNotes">Order notes</label><textarea id="oNotes" name="notes" rows="2" placeholder="Anything we should know? (optional)"></textarea></div>
-            <input type="text" name="_honey" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
-          </form>
-          <aside class="summary">
-            <h3>Order summary</h3>
-            <ul class="summary-items" id="summaryItems"></ul>
-            <div class="row"><span>Subtotal</span><span id="sumSubtotal">৳0</span></div>
-            <div class="row"><span>Delivery</span><span id="sumDelivery">Select city</span></div>
-            <div class="row total"><span>Total</span><strong id="sumTotal">৳0</strong></div>
-            <p class="muted small" id="sumEta"></p>
-            <button class="btn btn-primary btn-block btn-lg" id="placeOrder" type="submit" form="orderForm">Place order</button>
-            <p class="form-status" id="orderStatus" role="status"></p>
-          </aside>
-        </div>
-      </div>
-      <div id="successView" class="success" hidden>
-        <div class="success-icon"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-        <h2>Order placed!</h2>
-        <p>Your order ID is <strong id="successId"></strong>.</p>
-        <p class="muted" id="successNote">We've received your order and will call you on <strong id="successPhone"></strong> to confirm it. Keep this ID handy if you contact us.</p>
-        <div class="success-actions">
-          <a class="btn btn-whatsapp" id="successWa" target="_blank" rel="noopener">Confirm on WhatsApp</a>
-          <button class="btn btn-ghost" data-close>Continue shopping</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- PRODUCT VIEW (cover, details, free preview downloads) -->
-  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle" hidden>
-    <div class="lightbox-card">
-      <button class="icon-btn lightbox-close" data-close-lightbox aria-label="Close">&times;</button>
-      <div class="pv-grid">
-        <div class="pv-cover">
-          <img id="lightboxImg" alt="">
-          <div class="book pv-book" id="lightboxAlt" hidden></div>
-        </div>
-        <div class="pv-info">
-          <p class="product-meta" id="lbMeta"></p>
-          <h2 id="lightboxTitle"></h2>
-          <p class="pv-price" id="lightboxPrice"></p>
-          <p class="pv-desc" id="lbDesc"></p>
-          <div class="pv-downloads" id="lbPreviews"></div>
-          <div class="pv-versions" id="lbVersions"></div>
-          <button class="btn btn-primary btn-block btn-lg" id="lightboxAdd">Add to cart</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div id="shellFooter"></div>
+  <script>PBShell.footer();</script>
 
   <!-- Always load the newest prices/products (never a copy the browser saved earlier) -->
   <script>document.write('<script src="assets/js/data.js?v=' + Date.now() + '"><\/script>');</script>
-  <script src="assets/js/app.js?v=20261121"></script>
+  <script src="assets/js/app.js?v=20261222"></script>
 </body>
 </html>

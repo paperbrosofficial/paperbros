@@ -4,17 +4,19 @@ A static website (no server needed) for selling O Level topical past papers and 
 It works on GitHub Pages, Netlify, or any web host.
 
 ```
-index.html          Storefront: catalog, cart, checkout, contact form
+index.html          Home page: catalog, Teacher's Resources, contact form
+product.html        Product page (product.html?id=phy-p2) and search results (product.html?q=physics)
 admin.html          Admin panel: products, subjects, settings, order tracker
 assets/css/         Styles
 assets/js/data.js   ALL products, prices and settings (the admin page generates this)
+assets/js/shell.js  Header, footer, cart and checkout shared by both pages
 assets/js/app.js    Storefront logic
 assets/js/admin.js  Admin logic
 assets/covers/      Cover-page images shown on the product cards
 ```
 
 ## Cover pages
-Every product has a cover in `assets/covers/` (click it on the site to zoom).
+Every product has a cover in `assets/covers/` (click it on the product page to zoom).
 - **Real first pages** (taken from the Drive PDFs): all notes, both formula sheets, both English workbooks.
 - **Designed covers** in the Paper Bros style: all topical Paper 1/Paper 2 books, plus Business notes.
   Replace any of these with the real first page whenever you like (same file name).
@@ -24,8 +26,15 @@ To add or change a cover: save the first page of the PDF as a JPG (about 720px w
 put it in `assets/covers/`, then in the admin page edit the product and set
 **Cover image** to `assets/covers/<file>.jpg`. Publish `data.js` and upload the image too.
 
+## Product pages
+Every product gets its own page automatically. In the admin page, edit a product to add an author, key points,
+extra details (ISBN, page size…) and more pictures. Products with no key points get a few written from their type.
+
+**Teacher's Resources:** set a product's **Type** to *Teacher's Resources* and it appears in that section
+instead of the O Level or A Level catalog.
+
 ## 1. Put it online (GitHub Pages)
-1. In your `paperbros` repository, upload `index.html`, `admin.html` and the whole `assets` folder
+1. In your `paperbros` repository, upload `index.html`, `product.html`, `admin.html` and the whole `assets` folder
    (Add file → Upload files → Commit changes).
 2. The site appears at `https://paperbrosofficial.github.io/paperbros/`.
 
