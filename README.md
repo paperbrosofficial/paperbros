@@ -11,6 +11,7 @@ assets/css/         Styles
 assets/js/data.js   ALL products, prices and settings (the admin page generates this)
 assets/js/shell.js  Header, footer, cart and checkout shared by both pages
 assets/js/app.js    Storefront logic
+assets/js/motion.js Animations (the shop also works without it)
 assets/js/admin.js  Admin logic
 assets/covers/      Cover-page images shown on the product cards
 ```
