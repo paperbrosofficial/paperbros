@@ -97,8 +97,6 @@
 
   function fillHomeText() {
     var free = Number(S.freeShippingThreshold) || 0;
-    $('#heroFree').textContent = free > 0 ? 'Free shipping over ' + money(free) : 'Delivery all over Bangladesh';
-    $('#heroDelivery').textContent = 'Delivery in ' + S.deliveryTime;
     $('#stepDelivery').textContent = 'Your books are delivered to your door in ' + S.deliveryTime + '.';
     $('#faqTime').textContent = 'Usually ' + S.deliveryTime + ' after we confirm your order.';
     $('#faqDelivery').textContent =
@@ -132,31 +130,8 @@
       var img = x.list.filter(function (p) { return p.image; })[0];
       return '<a class="dept" href="#' + x.hash + '"' + (x.cat ? ' data-cat="' + x.cat + '"' : '') + '>' +
         '<span><strong>' + esc(x.t) + '</strong><small>' + esc(x.d) + '</small></span>' +
-        (img ? '<img src="' + esc(img.image) + '" alt="">' : '') + '</a>';
+        (img ? '<span class="bk"><img src="' + esc(img.image) + '" alt=""></span>' : '') + '</a>';
     }).join('');
-  }
-
-  // Use real cover pages in the hero when products have them (one per subject).
-  function heroCovers() {
-    var seen = {}, picks = [];
-    PRODUCTS.forEach(function (p) {
-      if (p.image && p.type !== 'formulas' && !isTeacher(p) && !seen[p.subject]) { seen[p.subject] = 1; picks.push(p); }
-    });
-    // Prefer subject notes (the most colourful covers) for the hero stack.
-    picks.sort(function (a, b) { return (b.type === 'notes') - (a.type === 'notes'); });
-    picks = picks.slice(0, 3);
-    if (picks.length < 3) return;
-    ['.paper-1', '.paper-2', '.paper-3'].forEach(function (sel, i) {
-      var el = $(sel), p = picks[i];
-      var img = new Image();
-      img.onload = function () {
-        el.classList.add('paper-img');
-        el.innerHTML = '';
-        el.appendChild(img);
-      };
-      img.alt = '';
-      img.src = p.image;
-    });
   }
 
   var ICON_PDF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v6m-3-3 3 3 3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -182,20 +157,54 @@
   }, true);
 
   // ---------- subjects ----------
+  // Each subject is a folder with its own covers sticking out.
+  var FIRST_IN_FOLDER = { topical: 0, model: 0, teacher: 0, notes: 1, yearly: 2, formulas: 3 };
   function renderSubjects() {
-    function card(s) {
-      var n = PRODUCTS.filter(function (p) { return p.subject === s.id; }).length;
-      return '<button class="subject" data-subject="' + esc(s.id) + '" style="--c:' + esc(s.color) + '">' +
-        '<span class="subject-code">' + esc(s.code) + '</span>' +
-        '<span><strong>' + esc(s.name) + '</strong><small>' + n + ' item' + (n === 1 ? '' : 's') + '</small></span></button>';
+    function folder(s) {
+      var list = PRODUCTS.filter(function (p) { return p.subject === s.id; });
+      var low = Math.min.apply(null, list.map(function (p) { return p.price; }));
+      var pics = list.filter(function (p) { return p.image; }).sort(function (x, y) { return FIRST_IN_FOLDER[x.type] - FIRST_IN_FOLDER[y.type]; }).slice(0, 3);
+      return '<button class="folder" data-subject="' + esc(s.id) + '" style="--c:' + esc(s.color) + '">' +
+        '<span class="f-books">' + pics.map(function (p) { return '<img src="' + esc(p.image) + '" alt="" loading="lazy">'; }).join('') + '</span>' +
+        '<span class="f-front"><strong>' + esc(s.name) + '</strong><i>' + esc(s.code) + '</i>' +
+        '<small>' + (list.length === 1 ? '1 item, ' : list.length + ' items from ') + money(low) + '</small></span></button>';
     }
     var used = DATA.subjects.filter(function (s) { return PRODUCTS.some(function (p) { return p.subject === s.id; }); });
-    var o = used.filter(function (s) { return s.level !== 'A'; });
-    var a = used.filter(function (s) { return s.level === 'A'; });
-    $('#subjectGrid').innerHTML =
-      (a.length ? '<h3 class="subject-group">O Level <small>Papers 2016–2026 · notes · formula sheets</small></h3>' : '') +
-      '<div class="subject-grid">' + o.map(card).join('') + '</div>' +
-      (a.length ? '<h3 class="subject-group">A Level <small>Topical &amp; yearly papers 2019–2026</small></h3><div class="subject-grid">' + a.map(card).join('') + '</div>' : '');
+    function group(title, subs) {
+      return subs.length ? '<h3 class="folder-group">' + title + '</h3><div class="folders">' + subs.map(folder).join('') + '</div>' : '';
+    }
+    $('#subjectGrid').innerHTML = group('O Level', used.filter(function (s) { return s.level !== 'A'; })) + group('A Level', used.filter(function (s) { return s.level === 'A'; }));
+  }
+
+  // ---------- opening: the wall of covers ----------
+  var WALL = [
+    ['eng-mp1', 'phy-p2', 'chem-notes', 'a-math-p1-y', 'bus-p1'],
+    ['ben-p1-solutions', 'bio-notes', 'mathd-p1', 'a-chem-p1', 'cs-p1'],
+    ['phy-notes', 'addm-p1', 'a-bio-p1-y', 'eco-notes', 'acc-p1'],
+    ['chem-p1', 'a-phy-p1', 'eng-mp2', 'bio-p1', 'a-math-p3']
+  ];
+  function renderWall() {
+    if (!$('#wall')) return;
+    $('#wall').innerHTML = WALL.map(function (ids) {
+      var one = ids.map(function (id) { return BY_ID[id]; }).filter(function (p) { return p && p.image; }).map(function (p) {
+        return '<a href="' + esc(productUrl(p)) + '" tabindex="-1"><img src="' + esc(p.image) + '" alt=""></a>';
+      }).join('');
+      return '<div class="wall-col">' + one + one + '</div>'; // twice, so the scroll loops without a gap
+    }).join('');
+  }
+
+  // Long lists show the first 8 until the visitor asks for the rest.
+  var FIRST = 8, expanded = { o: false, a: false };
+  function firstOf(list, key, wrap) {
+    var cut = !expanded[key] && list.length > FIRST + 1;
+    $(wrap).hidden = !cut;
+    $('button', $(wrap)).textContent = 'Show all ' + list.length + ' products';
+    return cut ? list.slice(0, FIRST) : list;
+  }
+  // Deal the cards out again after a filter changes.
+  function deal(grid) {
+    grid = $(grid);
+    grid.classList.remove('deal'); void grid.offsetWidth; grid.classList.add('deal');
   }
 
   // ---------- A Level section ----------
@@ -216,7 +225,7 @@
     var list = A_PRODUCTS.filter(function (p) {
       return (alState.type === 'all' || p.type === alState.type) && (!alState.subject || p.subject === alState.subject);
     });
-    $('#alGrid').innerHTML = list.map(productCard).join('');
+    $('#alGrid').innerHTML = firstOf(list, 'a', '#alMoreWrap').map(productCard).join('');
     $('#alCount').textContent = list.length + ' product' + (list.length === 1 ? '' : 's') +
       (alState.subject ? ' in A Level ' + SUBJ[alState.subject].name : ' across all A Level subjects');
   }
@@ -291,7 +300,7 @@
     var url = esc(productUrl(p));
     var cover = '<div class="cover' + (p.image ? ' has-img' : '') + '" style="--c:' + esc(s.color) + '">' + badge +
       '<a class="cover-btn" href="' + url + '" tabindex="-1" aria-hidden="true">' +
-      (p.image ? '<img src="' + esc(p.image) + '" alt="" loading="lazy" data-cover="' + esc(p.id) + '">' : textCover(p)) + '</a></div>';
+      (p.image ? '<span class="bk"><img src="' + esc(p.image) + '" alt="" loading="lazy" data-cover="' + esc(p.id) + '"></span>' : textCover(p)) + '</a></div>';
     var preview = hasPreview(p)
       ? '<a class="preview-link" href="' + esc(productUrl(p, 'preview')) + '">' + ICON_PDF + 'Free preview</a>'
       : '';
@@ -314,20 +323,20 @@
     }
     var p = T_PRODUCTS[0], s = SUBJ[p.subject], url = esc(productUrl(p));
     $('#teacherGrid').innerHTML = '<article class="feature-book" style="--c:' + esc(s.color) + '">' +
-      '<a class="fb-cover" href="' + url + '" tabindex="-1" aria-hidden="true">' + (p.image ? '<img src="' + esc(p.image) + '" alt="">' : textCover(p)) + '</a>' +
+      '<a class="fb-cover" href="' + url + '" tabindex="-1" aria-hidden="true">' + (p.image ? '<span class="bk"><img src="' + esc(p.image) + '" alt="" data-cover="' + esc(p.id) + '"></span>' : textCover(p)) + '</a>' +
       '<div class="fb-info">' +
         '<p class="product-meta">' + (s.level === 'A' ? 'A Level ' : 'O Level ') + esc(s.name + ' ' + s.code) + '</p>' +
         '<h3><a href="' + url + '">' + esc(p.title) + '</a></h3>' + byline(p) +
         '<ul class="ticks">' + highlights(p).slice(0, 4).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
         '<div class="fb-foot"><span class="price">' + money(p.price) + '</span>' +
-          (p.inStock ? '<button class="btn btn-primary add-btn" data-add="' + esc(p.id) + '">Add to cart</button>' : '<button class="btn btn-ghost" disabled>Sold out</button>') +
+          (p.inStock ? '<button class="btn btn-accent add-btn" data-add="' + esc(p.id) + '">Add to cart</button>' : '<button class="btn btn-ghost" disabled>Sold out</button>') +
           '<a class="btn btn-ghost" href="' + url + '">View details</a></div>' +
       '</div></article>';
   }
 
   function renderProducts() {
     var list = filtered();
-    $('#productGrid').innerHTML = list.map(productCard).join('');
+    $('#productGrid').innerHTML = firstOf(list, 'o', '#moreWrap').map(productCard).join('');
     $('#emptyState').hidden = list.length > 0;
     var label = list.length + ' product' + (list.length === 1 ? '' : 's');
     if (state.subject) label += ' in ' + SUBJ[state.subject].name + ' · <a href="#" id="clearSubject">show all subjects</a>';
@@ -339,11 +348,12 @@
 
   function setCategory(cat) {
     state.cat = cat; state.subject = '';
-    renderChips(); renderProducts();
+    renderChips(); renderProducts(); deal('#productGrid');
   }
 
   // ---------- cart ----------
   var MAX_QTY = 20;
+  var CALM = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function loadCart() {
     var c = read(CART_KEY, {});
     Object.keys(c).forEach(function (id) { if (!BY_ID[id] || !BY_ID[id].inStock) delete c[id]; });
@@ -375,7 +385,7 @@
     if (PAGE === 'product') updateBuyBox();
   }
 
-  function addToCart(id, qty) {
+  function addToCart(id, qty, from) {
     var p = BY_ID[id];
     if (!p || !p.inStock) return;
     cart[id] = Math.min((cart[id] || 0) + (qty || 1), MAX_QTY);
@@ -383,6 +393,7 @@
     var btn = $('#cartBtn');
     btn.classList.remove('bump'); void btn.offsetWidth; btn.classList.add('bump');
     toast(p.title + ' added to cart');
+    document.dispatchEvent(new CustomEvent('pb:added', { detail: { from: from } }));
   }
 
   function renderCart() {
@@ -868,7 +879,7 @@
     var pics = [p.image].concat(p.images || []).filter(Boolean);
     var gallery = '<div class="pd-gallery" style="--c:' + esc(s.color) + '">' +
       (pics.length
-        ? '<button class="pd-stage" id="pdStage" aria-label="Enlarge picture"><img id="pdImg" src="' + esc(pics[0]) + '" alt="' + esc(p.title) + ' front cover"></button>'
+        ? '<button class="pd-stage" id="pdStage" aria-label="Enlarge picture"><span class="bk"><img id="pdImg" class="vt-book" src="' + esc(pics[0]) + '" alt="' + esc(p.title) + ' front cover"></span></button>'
         : '<div class="pd-stage">' + textCover(p) + '</div>') +
       (pics.length > 1 ? '<div class="pd-thumbs">' + pics.map(function (src, i) {
         return '<button data-pic="' + esc(src) + '" aria-label="Picture ' + (i + 1) + ' of ' + pics.length + '" aria-pressed="' + (i === 0) + '"><img src="' + esc(src) + '" alt=""></button>';
@@ -995,7 +1006,7 @@
       var t = e.target, el;
       if ((el = t.closest('[data-qty]'))) { qty = Math.max(1, Math.min(MAX_QTY, qty + Number(el.getAttribute('data-qty')))); updateBuyBox(); }
       else if ((el = t.closest('[data-buy]'))) {
-        if (el.getAttribute('data-buy') === 'cart') { addToCart(current.id, qty); openDrawer(); }
+        if (el.getAttribute('data-buy') === 'cart') { addToCart(current.id, qty, el); setTimeout(openDrawer, CALM ? 0 : 560); }
         else { cart[current.id] = qty; saveCart(); openCheckout(); }
       }
       else if ((el = t.closest('[data-add-set]'))) {
@@ -1060,8 +1071,17 @@
   function bind() {
     document.addEventListener('click', function (e) {
       var t = e.target;
+      var more = t.closest('[data-more]');
+      if (more) {
+        var key = more.getAttribute('data-more'), grid = $(key === 'a' ? '#alGrid' : '#productGrid');
+        expanded[key] = true;
+        if (key === 'a') renderALevel(); else renderProducts();
+        var next = $$('h3 a', grid)[FIRST];
+        if (next) next.focus({ preventScroll: true });
+        return;
+      }
       var add = t.closest('[data-add]');
-      if (add) { addToCart(add.getAttribute('data-add')); return; }
+      if (add) { addToCart(add.getAttribute('data-add'), 1, add); return; }
       var inc = t.closest('[data-inc]');
       if (inc) { var id = inc.getAttribute('data-inc'); cart[id] = Math.min(cart[id] + 1, MAX_QTY); saveCart(); return; }
       var dec = t.closest('[data-dec]');
@@ -1071,9 +1091,9 @@
       var chip = PAGE === 'home' && t.closest('.chip[data-cat], a[data-cat]');
       if (chip) { setCategory(chip.getAttribute('data-cat')); return; }
       var alType = t.closest('[data-al-type]');
-      if (alType) { alState.type = alType.getAttribute('data-al-type'); renderALevel(); return; }
+      if (alType) { alState.type = alType.getAttribute('data-al-type'); renderALevel(); deal('#alGrid'); return; }
       var alSub = t.closest('[data-al-subject]');
-      if (alSub) { alState.subject = alSub.getAttribute('data-al-subject'); renderALevel(); return; }
+      if (alSub) { alState.subject = alSub.getAttribute('data-al-subject'); renderALevel(); deal('#alGrid'); return; }
       var subj = t.closest('[data-subject]');
       if (subj) { $('#' + showSubject(subj.getAttribute('data-subject'))).scrollIntoView(); return; }
       if (t.closest('[data-close-drawer]')) { closeDrawer(); return; }
@@ -1144,9 +1164,8 @@
   if (PAGE === 'home') {
     var params = new URLSearchParams(location.search);
     if (CATS[params.get('cat')] || params.get('cat') === 'notes') state.cat = params.get('cat');
-    heroCovers();
     renderDepts();
-    renderSubjects();
+    renderWall(); renderSubjects();
     renderChips();
     renderProducts();
     renderTeachers();

@@ -18,7 +18,7 @@
       '<div class="container header-inner">' +
         '<a href="' + HOME + '#top" class="brand" aria-label="Paper Bros home">' +
           '<img class="brand-logo" src="assets/img/logo.jpg" alt="" width="44" height="44">' +
-          '<span class="brand-text">Paper<span>Bros</span></span>' +
+          '<span class="brand-text">Paper Bros</span>' +
         '</a>' +
         '<form class="site-search" id="siteSearch" role="search">' +
           '<input type="search" id="siteSearchInput" placeholder="Search books, subjects or codes" aria-label="Search all products" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="siteSearchList" aria-autocomplete="list">' +
@@ -47,7 +47,7 @@
         '<div>' +
           '<a href="' + HOME + '#top" class="brand brand-light">' +
             '<img class="brand-logo" src="assets/img/logo.jpg" alt="" width="52" height="52" loading="lazy">' +
-            '<span class="brand-text">Paper<span>Bros</span></span>' +
+            '<span class="brand-text">Paper Bros</span>' +
           '</a>' +
           '<p>O Level and A Level past papers, revision notes and teacher\'s resources, delivered across Bangladesh.</p>' +
           '<div class="socials" id="socials"></div>' +
